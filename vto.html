@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Carga de vencimientos</title>
+
+<script src="https://unpkg.com/@zxing/library@latest"></script>
+
+<style>
+body { font-family: Arial; padding: 20px; }
+input, select, button { font-size: 18px; margin: 6px 0; width: 100%; }
+video { width: 100%; margin-top: 10px; }
+</style>
+</head>
+
+<body>
+
+<h2>Carga de vencimientos</h2>
+
+<button onclick="iniciarCamara()">📷 Escanear EAN</button>
+
+<label>EAN</label>
+<input type="text" id="ean" readonly>
+
+<label>Vencimiento</label>
+<input type="date" id="vencimiento">
+
+<label>Cantidad</label>
+<input type="number" id="cantidad">
+
+<label>Observación</label>
+<input type="text" id="observacion">
+
+<label>Tienda</label>
+<select id="tienda">
+  <option value="59">59</option>
+  <option value="60">60</option>
+</select>
+
+<button onclick="enviar()">Enviar</button>
+
+<video id="video"></video>
+
+<script>
+let codeReader;
+
+function iniciarCamara() {
+  codeReader = new ZXing.BrowserBarcodeReader();
+  codeReader.decodeFromVideoDevice(null, 'video', (result, err) => {
+    if (result) {
+      document.getElementById('ean').value = result.text;
+      codeReader.reset();
+    }
+  });
+}
+
+function enviar() {
+  fetch("https://script.google.com/a/macros/carrefour.com/s/AKfycbxbzoqceGqX9rb_LvvgtyOlWY1n0Olee8MZTQ2F7hLtHm7BmVGywYAAVZ9dCBAeuGa6/exec", {
+    method: "POST",
+    body: JSON.stringify({
+      ean: document.getElementById('ean').value,
+      vencimiento: document.getElementById('vencimiento').value,
+      cantidad: document.getElementById('cantidad').value,
+      observacion: document.getElementById('observacion').value,
+      tienda: document.getElementById('tienda').value
+    })
+  }).then(() => {
+    alert("Vencimiento cargado correctamente");
+    document.getElementById('ean').value = "";
+  });
+}
+</script>
+
+</body>
+</html>
