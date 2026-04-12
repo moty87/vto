@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0d0d0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Vencimientos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/quagga/0.12.1/quagga.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;700&display=swap');
+
+:root {
+  --bg:      #0d0d0d;
+  --surface: #161616;
+  --card:    #1e1e1e;
+  --border:  #2a2a2a;
+  --accent:  #ff3b30;
+  --yellow:  #ffd60a;
+  --green:   #34c759;
+  --blue:    #0a84ff;
+  --text:    #f5f5f5;
+  --muted:   #666;
+  --r:       14px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+/* ── HEADER ── */
+header {
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--surface);
+}
+.header-left h1 {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.header-left p {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+  margin-top: 1px;
+}
+.header-date {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: right;
+}
+
+/* ── MAIN ── */
+.main {
+  flex: 1;
+  padding: 20px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 480px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+/* ── SCANNER ── */
+.scanner-wrap {
+  position: relative;
+  border-radius: var(--r);
+  overflow: hidden;
+  background: #000;
+  aspect-ratio: 4/3;
+  border: 1px solid var(--border);
+}
+
+#video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.scan-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.scan-frame {
+  width: 65%;
+  aspect-ratio: 3/1;
+  position: relative;
+}
+
+.scan-frame::before,
+.scan-frame::after,
+.scan-frame .corner-br,
+.scan-frame .corner-bl {
+  content: '';
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-color: var(--yellow);
+  border-style: solid;
+}
+.scan-frame::before  { top: 0;    left: 0;  border-width: 3px 0 0 3px; }
+.scan-frame::after   { top: 0;    right: 0; border-width: 3px 3px 0 0; }
+.scan-frame .corner-br { bottom: 0; right: 0; border-width: 0 3px 3px 0; }
+.scan-frame .corner-bl { bottom: 0; left: 0;  border-width: 0 0 3px 3px; }
+
+.scan-line {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--yellow), transparent);
+  animation: scanline 1.8s ease-in-out infinite;
+  border-radius: 2px;
+}
+@keyframes scanline {
+  0%   { top: 10%; opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { top: 90%; opacity: 0; }
+}
+
+.scanner-label {
+  position: absolute;
+  bottom: 10px;
+  left: 0; right: 0;
+  text-align: center;
+  font-size: 11px;
+  color: rgba(255,255,255,0.5);
+  font-family: 'DM Mono', monospace;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.scan-success {
+  position: absolute;
+  inset: 0;
+  background: rgba(52,199,89,0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.scan-success.show { opacity: 1; }
+
+/* Btn iniciar cámara */
+.btn-camara {
+  width: 100%;
+  background: var(--card);
+  border: 1.5px dashed var(--border);
+  border-radius: var(--r);
+  color: var(--muted);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  padding: 20px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: border-color 0.2s, color 0.2s;
+}
+.btn-camara:active { border-color: var(--yellow); color: var(--yellow); }
+.btn-camara .icon { font-size: 28px; }
+
+/* ── RESULTADO SCAN ── */
+.scan-result {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 14px 16px;
+  display: none;
+  gap: 10px;
+  align-items: flex-start;
+}
+.scan-result.visible { display: flex; }
+.scan-result .ean-badge {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  background: var(--border);
+  color: var(--muted);
+  padding: 3px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.scan-result .prod-info { flex: 1; min-width: 0; }
+.scan-result .prod-nombre {
+  font-size: 15px;
+  font-weight: 500;
+  word-break: break-word;
+}
+.scan-result .prod-ean {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.btn-rescan {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 18px;
+  cursor: pointer;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+
+/* ── FORM ── */
+.form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+
+label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-family: 'DM Mono', monospace;
+}
+
+label .req { color: var(--accent); }
+
+input {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+  padding: 13px 14px;
+  width: 100%;
+  outline: none;
+  transition: border-color 0.15s;
+  -webkit-appearance: none;
+}
+input:focus { border-color: var(--blue); }
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(0.5);
+  cursor: pointer;
+}
+
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* ── URGENCIA ── */
+.urgencia-btns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.urg-btn {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 10px 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transition: all 0.15s;
+}
+.urg-btn .e { font-size: 20px; }
+.urg-btn.sel-r { border-color: var(--accent);  background: rgba(255,59,48,.12);  color: var(--accent); }
+.urg-btn.sel-y { border-color: var(--yellow);  background: rgba(255,214,10,.1);  color: var(--yellow); }
+.urg-btn.sel-g { border-color: var(--green);   background: rgba(52,199,89,.1);   color: var(--green); }
+
+/* ── BTN ENVIAR ── */
+.btn-enviar {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  padding: 16px;
+  width: 100%;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  transition: opacity 0.15s, transform 0.1s;
+  margin-top: 4px;
+}
+.btn-enviar:active { transform: scale(0.97); }
+.btn-enviar:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── HISTORIAL ── */
+.sec-title {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.hist-list { display: flex; flex-direction: column; gap: 8px; }
+
+.hist-item {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 14px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot.r { background: var(--accent); }
+.dot.y { background: var(--yellow); }
+.dot.g { background: var(--green); }
+
+.hist-prod { font-size: 13px; font-weight: 500; }
+.hist-ean  { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); }
+.hist-meta { font-family: 'DM Mono', monospace; font-size: 10px; color: var(--muted); text-align: right; }
+.hist-empty { color: var(--muted); font-size: 13px; text-align: center; padding: 12px 0; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  padding: 12px 22px;
+  border-radius: 50px;
+  white-space: nowrap;
+  z-index: 100;
+  transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+}
+.toast.ok    { background: var(--green);  color: #0d0d0d; border-color: var(--green); }
+.toast.error { background: var(--accent); color: #fff;    border-color: var(--accent); }
+.toast.show  { transform: translateX(-50%) translateY(0); }
+
+/* ── MODAL DE CONFIRMACIÓN ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s, visibility 0.3s;
+  padding: 20px;
+}
+.modal-overlay.show {
+  opacity: 1;
+  visibility: visible;
+}
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 24px;
+  max-width: 360px;
+  width: 100%;
+  transform: scale(0.9);
+  transition: transform 0.3s;
+}
+.modal-overlay.show .modal {
+  transform: scale(1);
+}
+.modal-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  color: var(--yellow);
+}
+.modal-text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  margin-bottom: 16px;
+}
+.modal-list {
+  background: var(--card);
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 20px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.modal-item {
+  font-size: 13px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.modal-item:last-child {
+  border-bottom: none;
+}
+.modal-item-date {
+  font-family: 'DM Mono', monospace;
+  color: var(--muted);
+  font-size: 11px;
+}
+.modal-item-cantidad {
+  font-family: 'DM Mono', monospace;
+  color: var(--text);
+  font-size: 11px;
+}
+.modal-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.modal-btn {
+  padding: 14px;
+  border-radius: 10px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s;
+}
+.modal-btn:active {
+  opacity: 0.8;
+}
+.modal-btn-secondary {
+  background: var(--card);
+  color: var(--text);
+  border: 1.5px solid var(--border);
+}
+.modal-btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* ── LOADING ── */
+.o-separator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 10px 0;
+}
+.o-separator::before,
+.o-separator::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.ean-manual-row {
+  display: flex;
+  gap: 8px;
+}
+.ean-manual-row input {
+  flex: 1;
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 15px;
+  padding: 12px 14px;
+  outline: none;
+  -webkit-appearance: none;
+}
+.ean-manual-row input:focus { border-color: var(--blue); }
+
+.btn-buscar {
+  background: var(--blue);
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 12px 18px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+.btn-buscar:active { opacity: 0.8; }
+
+.urgencia-auto {
+  background: var(--card);
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  min-height: 48px;
+  transition: background 0.3s, border-color 0.3s;
+}
+.urgencia-auto.rojo   { border-color: var(--accent); background: rgba(255,59,48,.1); color: var(--accent); }
+.urgencia-auto.amarillo { border-color: var(--yellow); background: rgba(255,214,10,.08); color: var(--yellow); }
+.urgencia-auto.verde  { border-color: var(--green);  background: rgba(52,199,89,.1);  color: var(--green); }
+
+.loading {
+  display: inline-block;
+  width: 14px; height: 14px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.stock-total-hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 4px;
+  font-style: italic;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>📦 Vencimientos</h1>
+    <p>CONTROL DE GÓNDOLA</p>
+  </div>
+  <div class="header-date" id="headerDate"></div>
+</header>
+
+<div class="main">
+
+  <!-- SCANNER -->
+  <div id="scanerArea">
+    <button class="btn-camara" id="btnCamara" onclick="iniciarCamara()">
+      <span class="icon">📷</span>
+      <span>Tocar para escanear código de barras</span>
+    </button>
+    <div class="o-separator"><span>o</span></div>
+    <div class="ean-manual-row">
+      <input type="number" id="eanManual" placeholder="Ingresá el EAN manualmente" inputmode="numeric">
+      <button class="btn-buscar" onclick="buscarManual()">Buscar</button>
+    </div>
+  </div>
+
+  <!-- RESULTADO DEL SCAN -->
+  <div class="scan-result" id="scanResult">
+    <div class="prod-info">
+      <div class="prod-nombre" id="prodNombre">—</div>
+      <div class="prod-ean" id="prodEan"></div>
+    </div>
+    <button class="btn-rescan" onclick="resetScanner()" title="Volver a escanear">↩</button>
+  </div>
+
+  <!-- FORMULARIO (aparece después del scan) -->
+  <div class="form-section" id="formSection" style="display:none">
+
+    <div class="row-2">
+      <div class="field">
+        <label>Fecha vencimiento <span class="req">*</span></label>
+        <input type="date" id="fechaVenc" onchange="actualizarUrgenciaAuto()">
+      </div>
+      <div class="field">
+        <label>Cantidad <span class="req">*</span></label>
+        <input type="number" id="cantidad" placeholder="Unidades" min="0" oninput="actualizarHintStock()">
+        <div class="stock-total-hint" id="stockHint" style="display:none;">Se guardará como STOCK TOTAL</div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Urgencia <span style="color:var(--muted);font-size:10px;text-transform:none;letter-spacing:0">(se asigna automática)</span></label>
+      <div id="urgenciaAuto" class="urgencia-auto">
+        <span class="urg-auto-dot" id="urgDot">⬜</span>
+        <span id="urgTexto" style="color:var(--muted);font-size:13px">Ingresá la fecha primero</span>
+      </div>
+    </div>
+
+    <button class="btn-enviar" id="btnEnviar" onclick="verificarYEnviar()">
+      Enviar reporte
+    </button>
+  </div>
+
+  <!-- HISTORIAL -->
+  <div class="sec-title">Enviados hoy</div>
+  <div class="hist-list" id="histList">
+    <div class="hist-empty">Ningún reporte enviado aún</div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- MODAL DE CONFIRMACIÓN -->
+<div class="modal-overlay" id="modalDuplicado">
+  <div class="modal">
+    <div class="modal-title">⚠️ Producto ya registrado</div>
+    <div class="modal-text">Este producto ya tiene vencimientos cargados:</div>
+    <div class="modal-list" id="modalList"></div>
+    <div class="modal-text">¿Querés agregar esta nueva fecha de vencimiento?</div>
+    <div class="modal-buttons">
+      <button class="modal-btn modal-btn-secondary" onclick="cerrarModal()">Cancelar</button>
+      <button class="modal-btn modal-btn-primary" onclick="confirmarEnvio()">Sí, guardar</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+// ── CONFIG ──────────────────────────────────────────
+const SHEETS_URL = 'https://script.google.com/macros/s/AKfycbxyktoZr7Sngk9mvWbb30QlAu6hGx_B15OBkwPYJZ1qBihsaqXu1K-7cTDz-wPTS9EuGA/exec';
+
+// ────────────────────────────────────────────────────
+
+let eanActual     = '';
+let nombreActual  = '';
+let nivelActual   = '';
+let streamActivo  = null;
+let zxingReader   = null;
+let scanning      = false;
+let datosPendientes = null; // Para guardar datos mientras muestra modal
+
+// Fecha en header
+const hoy = new Date();
+document.getElementById('headerDate').textContent =
+  hoy.toLocaleDateString('es-AR', { weekday:'short', day:'numeric', month:'short' }).toUpperCase();
+
+// Fecha mínima del input = hoy
+document.getElementById('fechaVenc').min = hoy.toISOString().split('T')[0];
+
+// Urgencia automática al cambiar fecha
+document.addEventListener('DOMContentLoaded', () => {
+  const fechaInput = document.getElementById('fechaVenc');
+  if (fechaInput) fechaInput.addEventListener('change', actualizarUrgenciaAuto);
+});
+
+function actualizarUrgenciaAuto() {
+  const fecha = document.getElementById('fechaVenc').value;
+  const box   = document.getElementById('urgenciaAuto');
+  const dot   = document.getElementById('urgDot');
+  const txt   = document.getElementById('urgTexto');
+  if (!fecha) return;
+  const dias = calcDias(fecha);
+  if (dias < 0) {
+    nivelActual = 'rojo'; box.className = 'urgencia-auto rojo';
+    dot.textContent = '🔴'; txt.textContent = `VENCIDO hace ${Math.abs(dias)} días`;
+  } else if (dias <= 25) {
+    nivelActual = 'rojo'; box.className = 'urgencia-auto rojo';
+    dot.textContent = '🔴'; txt.textContent = `Crítico — vence en ${dias} días`;
+  } else if (dias <= 35) {
+    nivelActual = 'amarillo'; box.className = 'urgencia-auto amarillo';
+    dot.textContent = '🟡'; txt.textContent = `Próximo — vence en ${dias} días`;
+  } else {
+    nivelActual = 'verde'; box.className = 'urgencia-auto verde';
+    dot.textContent = '🟢'; txt.textContent = `OK — vence en ${dias} días`;
+  }
+}
+
+function actualizarHintStock() {
+  const cantidad = document.getElementById('cantidad').value;
+  const hint = document.getElementById('stockHint');
+  if (cantidad === '0') {
+    hint.style.display = 'block';
+  } else {
+    hint.style.display = 'none';
+  }
+}
+
+// ── CÁMARA con Quagga ───────────────────────────────
+function iniciarCamara() {
+  const area = document.getElementById('scanerArea');
+  area.innerHTML = `
+    <div class="scanner-wrap" id="scannerWrap">
+      <div id="quagga-target" style="width:100%;height:100%;"></div>
+      <div class="scan-overlay">
+        <div class="scan-frame">
+          <span class="corner-br"></span>
+          <span class="corner-bl"></span>
+          <div class="scan-line"></div>
+        </div>
+      </div>
+      <div class="scan-success" id="scanSuccess">✅</div>
+      <div class="scanner-label">Apuntá al código de barras</div>
+    </div>`;
+
+  Quagga.init({
+    inputStream: {
+      name: 'Live',
+      type: 'LiveStream',
+      target: document.getElementById('quagga-target'),
+      constraints: {
+        facingMode: 'environment',
+        width:  { ideal: 1280 },
+        height: { ideal: 720 },
+      },
+    },
+    locator: { patchSize: 'medium', halfSample: true },
+    numOfWorkers: 2,
+    frequency: 10,
+    decoder: {
+      readers: ['ean_reader','ean_8_reader','upc_reader','upc_e_reader','code_128_reader'],
+      debug: { drawBoundingBox: false, showFrequency: false, drawScanline: false, showPattern: false }
+    },
+    locate: true,
+  }, function(err) {
+    if (err) {
+      mostrarToast('❌ No se pudo acceder a la cámara', 'error');
+      resetScanner();
+      return;
+    }
+    Quagga.start();
+    scanning = true;
+
+    setTimeout(() => {
+      const vid = document.querySelector('#quagga-target video');
+      if (vid) {
+        vid.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+      }
+    }, 300);
+  });
+
+  let ultimoEan = '';
+  let contadorEan = 0;
+
+  Quagga.onDetected(function(result) {
+    const ean = result.codeResult.code;
+    if (ean === ultimoEan) {
+      contadorEan++;
+    } else {
+      ultimoEan  = ean;
+      contadorEan = 1;
+    }
+    if (contadorEan >= 2 && scanning) {
+      scanning = false;
+      if (navigator.vibrate) navigator.vibrate(60);
+      const flash = document.getElementById('scanSuccess');
+      if (flash) { flash.classList.add('show'); setTimeout(() => flash.classList.remove('show'), 600); }
+      Quagga.stop();
+      onCodigoDetectado(ean);
+    }
+  });
+}
+
+// ── CÓDIGO DETECTADO ───────────────────────────────
+async function onCodigoDetectado(ean) {
+  if (navigator.vibrate) navigator.vibrate(60);
+
+  const flash = document.getElementById('scanSuccess');
+  if (flash) { flash.classList.add('show'); setTimeout(() => flash.classList.remove('show'), 600); }
+
+  detenerCamara();
+
+  eanActual    = ean;
+  nombreActual = await buscarNombreProducto(ean);
+
+  document.getElementById('prodNombre').textContent = nombreActual;
+  document.getElementById('prodEan').textContent    = `EAN: ${ean}`;
+  document.getElementById('scanResult').classList.add('visible');
+  document.getElementById('formSection').style.display = 'flex';
+  document.getElementById('scanerArea').innerHTML = '';
+}
+
+// ── BUSCAR NOMBRE: catálogo interno → Open Food Facts ─────────
+async function buscarNombreProducto(ean) {
+  try {
+    const url = SHEETS_URL + '?ean=' + ean;
+    const r   = await fetch(url);
+    const d   = await r.json();
+    if (d.ok && d.nombre) return d.nombre;
+  } catch(_) {}
+  
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v0/product/${ean}.json`);
+    const d = await r.json();
+    if (d.status === 1 && d.product) {
+      return d.product.product_name_es
+          || d.product.product_name
+          || `Producto ${ean}`;
+    }
+  } catch(_) {}
+  return `Producto ${ean}`;
+}
+
+// ── VERIFICAR DUPLICADO Y ENVIAR (usando JSONP) ───────────────────────────────
+function verificarYEnviar() {
+  const fechaVenc = document.getElementById('fechaVenc').value;
+  const cantidad = document.getElementById('cantidad').value;
+
+  if (!fechaVenc || cantidad === '') {
+    mostrarToast('⚠️ Completá fecha y cantidad', 'error'); 
+    return;
+  }
+
+  const btn = document.getElementById('btnEnviar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="loading"></span>Verificando...';
+
+  // Usar JSONP para verificar duplicado
+  const callbackName = 'verificarCallback' + Date.now();
+  
+  window[callbackName] = function(response) {
+    delete window[callbackName];
+    if (script && script.parentNode) script.parentNode.removeChild(script);
+    
+    btn.disabled = false;
+    btn.innerHTML = 'Enviar reporte';
+
+    if (response.ok && response.existe && response.duplicados.length > 0) {
+      // Mostrar modal con duplicados
+      mostrarModalDuplicado(response.duplicados, fechaVenc, cantidad);
+    } else {
+      // No hay duplicados, enviar directo
+      enviarDirecto(fechaVenc, cantidad);
+    }
+  };
+
+  // Timeout de seguridad
+  const timeoutId = setTimeout(() => {
+    if (window[callbackName]) {
+      delete window[callbackName];
+      if (script && script.parentNode) script.parentNode.removeChild(script);
+      btn.disabled = false;
+      btn.innerHTML = 'Enviar reporte';
+      // Si hay timeout, enviar igual
+      enviarDirecto(fechaVenc, cantidad);
+    }
+  }, 8000);
+
+  const script = document.createElement('script');
+  const params = new URLSearchParams({
+    accion: 'verificar',
+    ean: eanActual,
+    callback: callbackName
+  });
+  
+  script.src = SHEETS_URL + '?' + params.toString();
+  script.onload = function() { clearTimeout(timeoutId); };
+  document.head.appendChild(script);
+}
+
+function mostrarModalDuplicado(duplicados, fechaVenc, cantidad) {
+  const modalList = document.getElementById('modalList');
+  modalList.innerHTML = duplicados.map(dup => {
+    const fechaFormateada = dup.fecha_venc ? new Date(dup.fecha_venc).toLocaleDateString('es-AR') : 'Sin fecha';
+    const cantidadTexto = dup.cantidad == 0 ? 'STOCK TOTAL' : (dup.cantidad || '0') + ' u.';
+    const nivelEmoji = dup.nivel === 'rojo' ? '🔴' : dup.nivel === 'amarillo' ? '🟡' : '🟢';
+    return `
+      <div class="modal-item">
+        <span>
+          ${nivelEmoji} ${fechaFormateada}
+          <span class="modal-item-date">(${dup.dias || '?'} días)</span>
+        </span>
+        <span class="modal-item-cantidad">${cantidadTexto}</span>
+      </div>
+    `;
+  }).join('');
+  
+  datosPendientes = { fechaVenc, cantidad };
+  document.getElementById('modalDuplicado').classList.add('show');
+}
+
+function cerrarModal() {
+  document.getElementById('modalDuplicado').classList.remove('show');
+  datosPendientes = null;
+}
+
+function confirmarEnvio() {
+  document.getElementById('modalDuplicado').classList.remove('show');
+  if (datosPendientes) {
+    enviarDirecto(datosPendientes.fechaVenc, datosPendientes.cantidad);
+    datosPendientes = null;
+  }
+}
+
+// ── ENVIAR DIRECTO (JSONP) ───────────────────────────────
+function enviarDirecto(fechaVenc, cantidad) {
+  const dias = calcDias(fechaVenc);
+  const nivel = nivelActual || (dias <= 25 ? 'rojo' : dias <= 35 ? 'amarillo' : 'verde');
+  const ahora = new Date().toLocaleString('es-AR');
+
+  const btn = document.getElementById('btnEnviar');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="loading"></span>Enviando...';
+
+  const callbackName = 'jsonpCallback' + Date.now();
+  
+  window[callbackName] = function(response) {
+    delete window[callbackName];
+    if (script && script.parentNode) script.parentNode.removeChild(script);
+    
+    if (response.ok) {
+      const cantidadTexto = cantidad == 0 ? 'STOCK TOTAL' : cantidad + ' u.';
+      agregarHistorial({
+        fecha_reporte: ahora, 
+        ean: eanActual, 
+        producto: nombreActual, 
+        fecha_venc: fechaVenc, 
+        dias_restantes: dias, 
+        cantidad: cantidadTexto, 
+        nivel
+      });
+      mostrarToast('✅ Reporte enviado', 'ok');
+      resetScanner();
+    } else {
+      mostrarToast('❌ Error: ' + (response.error || 'desconocido'), 'error');
+    }
+    
+    btn.disabled = false;
+    btn.innerHTML = 'Enviar reporte';
+  };
+
+  const timeoutId = setTimeout(() => {
+    if (window[callbackName]) {
+      delete window[callbackName];
+      if (script && script.parentNode) script.parentNode.removeChild(script);
+      mostrarToast('❌ Timeout - intentá de nuevo', 'error');
+      btn.disabled = false;
+      btn.innerHTML = 'Enviar reporte';
+    }
+  }, 10000);
+
+  const script = document.createElement('script');
+  const params = new URLSearchParams({
+    accion: 'guardar',
+    fecha_reporte: ahora,
+    ean: eanActual,
+    producto: nombreActual,
+    fecha_venc: fechaVenc,
+    dias: dias,
+    cantidad: cantidad,
+    nivel: nivel,
+    callback: callbackName
+  });
+  
+  script.src = SHEETS_URL + '?' + params.toString();
+  script.onload = function() { clearTimeout(timeoutId); };
+  document.head.appendChild(script);
+}
+
+// ── RESET ──────────────────────────────────────────
+function resetScanner() {
+  detenerCamara();
+  eanActual = ''; nombreActual = ''; nivelActual = ''; datosPendientes = null;
+
+  document.getElementById('scanResult').classList.remove('visible');
+  document.getElementById('formSection').style.display = 'none';
+  document.getElementById('fechaVenc').value = '';
+  document.getElementById('cantidad').value  = '';
+  document.getElementById('stockHint').style.display = 'none';
+  
+  const box = document.getElementById('urgenciaAuto');
+  const dot = document.getElementById('urgDot');
+  const txt = document.getElementById('urgTexto');
+  box.className = 'urgencia-auto';
+  dot.textContent = '⬜';
+  txt.textContent = 'Ingresá la fecha primero';
+  txt.style.color = 'var(--muted)';
+
+  document.getElementById('scanerArea').innerHTML = `
+    <button class="btn-camara" id="btnCamara" onclick="iniciarCamara()">
+      <span class="icon">📷</span>
+      <span>Tocar para escanear código de barras</span>
+    </button>
+    <div class="o-separator"><span>o</span></div>
+    <div class="ean-manual-row">
+      <input type="number" id="eanManual" placeholder="Ingresá el EAN manualmente" inputmode="numeric">
+      <button class="btn-buscar" onclick="buscarManual()">Buscar</button>
+    </div>`;
+}
+
+function detenerCamara() {
+  scanning = false;
+  try { Quagga.stop(); } catch(_) {}
+  if (streamActivo) { streamActivo.getTracks().forEach(t => t.stop()); streamActivo = null; }
+}
+
+// ── HISTORIAL ──────────────────────────────────────
+function agregarHistorial(d) {
+  const lista = document.getElementById('histList');
+  const empty = lista.querySelector('.hist-empty');
+  if (empty) empty.remove();
+
+  const dotCls = { rojo:'r', amarillo:'y', verde:'g' }[d.nivel] || 'y';
+  const item   = document.createElement('div');
+  item.className = 'hist-item';
+  item.innerHTML = `
+    <div class="dot ${dotCls}"></div>
+    <div>
+      <div class="hist-prod">${d.producto}</div>
+      <div class="hist-ean">EAN ${d.ean}</div>
+    </div>
+    <div class="hist-meta">${d.dias_restantes}d<br>${d.cantidad}</div>`;
+  lista.prepend(item);
+}
+
+// ── INGRESO MANUAL ────────────────────────────────
+async function buscarManual() {
+  const input = document.getElementById('eanManual');
+  const ean   = input.value.trim();
+  if (!ean || ean.length < 6) {
+    mostrarToast('⚠️ Ingresá un EAN válido', 'error'); return;
+  }
+  const btn = document.querySelector('.btn-buscar');
+  btn.textContent = '...';
+  btn.disabled    = true;
+
+  await onCodigoDetectado(ean);
+
+  btn.textContent = 'Buscar';
+  btn.disabled    = false;
+  input.value     = '';
+}
+
+// Permitir Enter en el campo manual
+document.addEventListener('DOMContentLoaded', () => {
+  const inp = document.getElementById('eanManual');
+  if (inp) inp.addEventListener('keydown', e => { if (e.key === 'Enter') buscarManual(); });
+});
+
+// ── UTILS ──────────────────────────────────────────
+function calcDias(fechaStr) {
+  const h = new Date(); h.setHours(0,0,0,0);
+  return Math.round((new Date(fechaStr + 'T00:00:00') - h) / 86400000);
+}
+
+function mostrarToast(msg, tipo = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className   = `toast ${tipo}`;
+  setTimeout(() => t.classList.add('show'), 10);
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
